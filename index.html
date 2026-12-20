@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>東京の地下鉄駅名くじ引き</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
     <div class="container">
@@ -21,9 +21,11 @@
             <p class="previous">直前の駅：<span id="previous-station">---</span></p>
             <h2>表示履歴（直近5件）</h2>
             <ul id="recent-list" class="recent-list"></ul>
+            <p id="history-status" class="history-status" hidden></p>
             <a class="history-link" href="history.html">過去100件の履歴を見る →</a>
         </div>
     </div>
-    <script src="script.js"></script>
+    <script src="history-api.js?v=2"></script>
+    <script src="script.js?v=2"></script>
 </body>
 </html>

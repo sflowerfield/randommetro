@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>表示履歴 | 東京の地下鉄駅名くじ引き</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="history-page">
     <div class="container">
         <h1>表示履歴（過去100件）</h1>
-        <p class="note">このブラウザで引いた駅を新しい順に表示します。</p>
+        <p class="note">このページで引かれた駅を新しい順に表示します。</p>
         <table class="history-table">
             <thead>
                 <tr><th>#</th><th>日時</th><th>駅名</th><th>路線</th></tr>
@@ -18,21 +18,11 @@
         </table>
         <p class="history-actions">
             <a class="history-link" href="index.html">← くじ引きに戻る</a>
-            <button id="clear-button" class="clear-button">履歴を消す</button>
         </p>
     </div>
+    <script src="history-api.js?v=2"></script>
     <script>
-        const HISTORY_KEY = 'randommetro-history';
         const tbody = document.getElementById('history-body');
-
-        function loadHistory() {
-            try {
-                const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
-                return Array.isArray(saved) ? saved : [];
-            } catch (e) {
-                return [];
-            }
-        }
 
         function formatTime(iso) {
             const d = new Date(iso);
@@ -41,20 +31,32 @@
             return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         }
 
-        function render() {
-            // 新しい順に100件（1行目が今表示中の駅）
-            const past = loadHistory().slice(0, 100);
-            tbody.replaceChildren();
-            if (past.length === 0) {
-                const tr = document.createElement('tr');
-                const td = document.createElement('td');
-                td.colSpan = 4;
-                td.className = 'empty';
-                td.textContent = 'まだ履歴がありません';
-                tr.appendChild(td);
-                tbody.appendChild(tr);
+        function showMessage(text) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 4;
+            td.className = 'empty';
+            td.textContent = text;
+            tr.appendChild(td);
+            tbody.replaceChildren(tr);
+        }
+
+        async function render() {
+            showMessage('読み込み中…');
+            let history;
+            try {
+                history = await fetchHistory();
+            } catch (e) {
+                showMessage('履歴を読み込めませんでした');
                 return;
             }
+            // 新しい順に100件（1行目がいちばん最近引かれた駅）
+            const past = history.slice(0, 100);
+            if (past.length === 0) {
+                showMessage('まだ履歴がありません');
+                return;
+            }
+            tbody.replaceChildren();
             past.forEach((s, i) => {
                 const tr = document.createElement('tr');
                 [String(i + 1), formatTime(s.time), s.name, s.line].forEach((text) => {
@@ -65,12 +67,6 @@
                 tbody.appendChild(tr);
             });
         }
-
-        document.getElementById('clear-button').addEventListener('click', () => {
-            if (!confirm('表示履歴をすべて消します。よろしいですか？')) return;
-            try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
-            render();
-        });
 
         render();
     </script>

@@ -218,31 +218,14 @@ const stations = [
     { name: '光が丘', ruby: 'ひかりがおか', line: '都営大江戸線' }
 ];
 
-// ===== 表示履歴（このブラウザに保存） =====
+// ===== 表示履歴（Googleスプレッドシートに保存。全員共通） =====
 // 履歴は新しい順に並べた配列で、[0] が今表示している駅、[1] が直前の駅です。
-// 「今の駅 + 過去100件」を残すため、最大101件まで保存します。
-const HISTORY_KEY = 'randommetro-history';
+// 保存・取得の処理は history-api.js にあります。
 const HISTORY_LIMIT = 101;
 const RECENT_PAIRS = 5;
 
-function loadHistory() {
-    try {
-        const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
-        return Array.isArray(saved) ? saved : [];
-    } catch (e) {
-        return [];
-    }
-}
-
-function saveHistory(list) {
-    try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_LIMIT)));
-    } catch (e) {
-        // 保存できない環境（プライベートモード等）では、このページを開いている間だけ履歴を持ちます。
-    }
-}
-
-let drawHistory = loadHistory();
+let drawHistory = [];
+let latestRequestId = 0; // 古い応答で新しい表示を上書きしないための番号
 
 // HTMLで用意したボタンと表示場所を取得します。
 const generateButton = document.getElementById('generate-button');
@@ -251,6 +234,12 @@ const stationRubyElement = document.getElementById('station-ruby');
 const stationLineElement = document.getElementById('station-line');
 const previousStationElement = document.getElementById('previous-station');
 const recentListElement = document.getElementById('recent-list');
+const historyStatusElement = document.getElementById('history-status');
+
+function setStatus(message) {
+    historyStatusElement.textContent = message;
+    historyStatusElement.hidden = !message;
+}
 
 // 画面の表示を履歴に合わせて書き換えます。
 function render() {
@@ -284,22 +273,47 @@ function render() {
     }
 }
 
+// 最新の履歴を読み込んで表示します。
+async function refreshHistory() {
+    const requestId = ++latestRequestId;
+    try {
+        const history = await fetchHistory();
+        if (requestId !== latestRequestId) return;
+        drawHistory = history;
+        setStatus('');
+        render();
+    } catch (e) {
+        if (requestId !== latestRequestId) return;
+        setStatus('履歴を読み込めませんでした');
+    }
+}
+
 // ボタンがクリックされた時に動く処理を書きます。
-generateButton.addEventListener('click', () => {
+generateButton.addEventListener('click', async () => {
     // 0から駅の数の間にあるランダムな数字で、駅を一つ選びます。
     const randomIndex = Math.floor(Math.random() * stations.length);
     const randomStation = stations[randomIndex];
 
-    // 選んだ駅を履歴の先頭に足して保存し、画面を更新します。
-    drawHistory.unshift({
-        name: randomStation.name,
-        ruby: randomStation.ruby,
-        line: randomStation.line,
-        time: new Date().toISOString()
-    });
+    // まず画面にすぐ反映し、そのあと保存先に送ります。
+    drawHistory.unshift({ ...randomStation, time: new Date().toISOString() });
     drawHistory = drawHistory.slice(0, HISTORY_LIMIT);
-    saveHistory(drawHistory);
     render();
+
+    const requestId = ++latestRequestId;
+    try {
+        const history = await postHistory(randomStation);
+        if (requestId !== latestRequestId) return;
+        drawHistory = history; // 他の人が引いた駅も含めた最新の履歴に置き換えます
+        setStatus('');
+        render();
+    } catch (e) {
+        if (requestId !== latestRequestId) return;
+        setStatus('履歴を保存できませんでした');
+    }
 });
 
-render();
+// ページを開いた時と、別のタブから戻ってきた時に最新の履歴を読み込みます。
+refreshHistory();
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshHistory();
+});
