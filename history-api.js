@@ -1,6 +1,6 @@
 // ===== 表示履歴の保存先（Googleスプレッドシート＋GAS） =====
 // GASを「ウェブアプリ」としてデプロイしたURLをここに貼ります。
-const HISTORY_API_URL = '';
+const HISTORY_API_URL = 'https://script.google.com/macros/s/AKfycbyfDNKtlQKMEQiboU52PO6NCuJAEar5KnNykXRdGVZKBm37jEjgiXy9W_8-wBGmPswauw/exec';
 
 // 最新の履歴（新しい順。[0] が今の駅）を取得します。
 async function fetchHistory() {
